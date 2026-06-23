@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Divisor de nóminas</title>
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --border: #e5e5e0;
+    --border-strong: #d0d0c8;
+    --text: #1a1a17;
+    --text-muted: #6b6b66;
+    --accent: #185fa5;
+    --accent-bg: #e6f1fb;
+    --success: #0f6e56;
+    --success-bg: #e1f5ee;
+    --danger: #a32d2d;
+    --danger-bg: #fcebeb;
+    --warn-bg: #faeeda;
+    --warn-text: #854f0b;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 2rem 1rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .container { max-width: 680px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 2rem; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 6px; }
+  header p { font-size: 14px; color: var(--text-muted); margin: 0; }
+  .privacy { font-size: 12px; color: var(--warn-text); background: var(--warn-bg); padding: 8px 12px; border-radius: var(--radius-sm); margin-bottom: 1.25rem; text-align: center; }
+  .lib-status { font-size: 11px; text-align: center; color: var(--text-muted); margin-bottom: 1rem; }
+  .lib-status.ok { color: var(--success); }
+  .lib-status.error { color: var(--danger); }
+  .drop { display: block; width: 100%; border: 2px dashed var(--border-strong); border-radius: var(--radius); padding: 2.5rem 1rem; text-align: center; background: var(--surface); cursor: pointer; box-sizing: border-box; }
+  .drop:hover, .drop.dragover { border-color: var(--accent); background: var(--accent-bg); }
+  .drop p { margin: 0; }
+  .drop .main { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+  .drop .sub { font-size: 12px; color: var(--text-muted); }
+  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .file-info { display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .file-info .meta { display: flex; align-items: center; gap: 10px; }
+  .file-info .icon { width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; color: var(--text-muted); }
+  .file-info .name { font-size: 13px; font-weight: 500; margin: 0; }
+  .file-info .size { font-size: 12px; color: var(--text-muted); margin: 0; }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: var(--radius-sm); }
+  .badge.success { color: var(--success); background: var(--success-bg); }
+  .badge.danger { color: var(--danger); background: var(--danger-bg); }
+  button { width: 100%; margin-top: 12px; padding: 11px; font-size: 14px; font-weight: 500; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: var(--radius-sm); cursor: pointer; font-family: inherit; }
+  button:hover:not(:disabled) { background: var(--bg); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.primary { background: var(--text); color: var(--surface); border-color: var(--text); }
+  button.primary:hover:not(:disabled) { background: #000; }
+  .progress { margin-top: 1rem; padding: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .progress-bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+  .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.2s; }
+  .progress-text { font-size: 12px; color: var(--text-muted); }
+  .progress-mode { display: inline-block; font-size: 10px; background: var(--accent-bg); color: var(--accent); padding: 2px 8px; border-radius: 4px; margin-left: 6px; font-weight: 500; }
+  .results { margin-top: 1rem; max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+  .result-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .result-row:last-child { border-bottom: none; }
+  .result-row .num { font-size: 11px; color: var(--text-muted); min-width: 28px; font-variant-numeric: tabular-nums; }
+  .result-row .filename { flex: 1; margin: 0 10px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .result-row .status { font-size: 11px; padding: 2px 8px; border-radius: var(--radius-sm); }
+  .status.ok { color: var(--success); background: var(--success-bg); }
+  .status.warn { color: var(--warn-text); background: var(--warn-bg); }
+  .error, .info-box { margin-top: 1rem; padding: 12px; border-radius: var(--radius-sm); font-size: 13px; }
+  .error { background: var(--danger-bg); color: var(--danger); }
+  .info-box { background: var(--accent-bg); color: var(--accent); }
+  footer { text-align: center; margin-top: 2rem; font-size: 11px; color: var(--text-muted); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Divisor de nóminas</h1>
+    <p>Sube un PDF con varias nóminas y descarga un ZIP con cada hoja renombrada</p>
+  </header>
+
+  <div class="privacy">Tu archivo no se sube a ningún servidor. Todo el procesamiento ocurre en tu navegador.</div>
+
+  <div id="lib-status" class="lib-status">Cargando librerías...</div>
+
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="application/pdf" />
+    <p class="main">Arrastra el PDF aquí o haz clic para seleccionar</p>
+    <p class="sub">Solo archivos PDF</p>
+  </label>
+
+  <div id="file-info" class="file-info hidden">
+    <div class="meta">
+      <div class="icon">PDF</div>
+      <div>
+        <p class="name" id="file-name"></p>
+        <p class="size" id="file-size"></p>
+      </div>
+    </div>
+    <span id="file-badge" class="badge success">Listo</span>
+  </div>
+
+  <button id="process" class="primary hidden">Procesar y descargar ZIP</button>
+
+  <div id="progress" class="progress hidden">
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="progress-text">
+      <span id="progress-text">Procesando...</span>
+      <span id="progress-mode" class="progress-mode hidden"></span>
+    </div>
+  </div>
+
+  <div id="info" class="info-box hidden"></div>
+  <div id="error" class="error hidden"></div>
+  <div id="results" class="results hidden"></div>
+
+  <footer>Procesamiento 100% local · sin servidores · sin tracking</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+  const libStatus = document.getElementById("lib-status");
+
+  function checkLibs() {
+    const missing = [];
+    if (typeof pdfjsLib === "undefined") missing.push("pdf.js");
+    if (typeof PDFLib === "undefined") missing.push("pdf-lib");
+    if (typeof JSZip === "undefined") missing.push("JSZip");
+    if (typeof Tesseract === "undefined") missing.push("Tesseract");
+    if (missing.length > 0) {
+      libStatus.textContent = "Error: faltan " + missing.join(", ") + ". Recarga la página.";
+      libStatus.className = "lib-status error";
+      return false;
+    }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    libStatus.textContent = "Librerías cargadas ✓";
+    libStatus.className = "lib-status ok";
+    setTimeout(() => libStatus.classList.add("hidden"), 1500);
+    return true;
+  }
+
+  let libsReady = false;
+  function tryLoad(retries = 15) {
+    if (checkLibs()) { libsReady = true; return; }
+    if (retries > 0) setTimeout(() => tryLoad(retries - 1), 300);
+  }
+  tryLoad();
+
+  const BLACKLIST = [
+    "NOMINA", "NÓMINA", "RECIBO", "EMPRESA", "TRABAJADOR/A",
+    "DOMICILIO", "PERIODO", "PERÍODO",
+    "THINK AHEAD", "THINKAHEAD", "ACADEMY", "VIRTUS",
+    "TOTAL DEVENGADO", "LIQUIDO A PERCIBIR", "LÍQUIDO A PERCIBIR",
+    "DETERMINACION", "DETERMINACIÓN", "DEVENGOS", "DEDUCCIONES",
+    "BASES DE COTIZACION", "BASES DE COTIZACIÓN", "FIRMA", "SELLO",
+    "CATEGORIA", "CATEGORÍA", "MATRIC", "ANTIGUEDAD", "ANTIGÜEDAD",
+    "TOT. DIAS", "TOT. DÍAS", "VALPORTILLO", "CALLE",
+    "CUANTIA", "CUANTÍA", "CONCEPTO",
+    "REM. TOTAL", "P.P.EXTRAS", "BASE S.S", "BASE A.T", "BASE I.R.P.F",
+    "T. DEVENGADO", "T. A DEDUCIR", "FECHA SELLO",
+    "PERCEPCIONES", "CONTINGENCIAS", "MECANISMO", "DESEMPLEO",
+    "FORMACION", "FORMACIÓN", "FONDO GARANTIA", "FONDO GARANTÍA",
+    "COTIZACION", "COTIZACIÓN", "TRIBUTACION", "TRIBUTACIÓN",
+    "APORTACION", "APORTACIÓN", "RECAUDACION", "RECAUDACIÓN",
+    "SALARIO BASE", "PAGAS EXTRAS", "COMPLEMENTO", "COMPLEM",
+    "PLUS PRODUCTIVIDAD", "PLUS TRANSPORTE", "HORAS EXTRAS",
+    "AT Y EP", "TARIFA", "SECCION", "SECCIÓN"
+  ];
+
+  const LOCALIDADES = [
+    "MADRID", "ALCOBENDAS", "BOADILLA DEL MONTE", "MAJADAHONDA",
+    "VALDEMORILLO", "COLMENAR VIEJO", "SAN SEBASTIAN DE LOS",
+    "SAN SEBASTIÁN DE LOS"
+  ];
+
+  const drop = document.getElementById("drop");
+  const fileInput = document.getElementById("file");
+  const fileInfo = document.getElementById("file-info");
+  const fileName = document.getElementById("file-name");
+  const fileSize = document.getElementById("file-size");
+  const fileBadge = document.getElementById("file-badge");
+  const processBtn = document.getElementById("process");
+  const progress = document.getElementById("progress");
+  const progressFill = document.getElementById("progress-fill");
+  const progressText = document.getElementById("progress-text");
+  const progressMode = document.getElementById("progress-mode");
+  const results = document.getElementById("results");
+  const errorBox = document.getElementById("error");
+  const infoBox = document.getElementById("info");
+
+  let currentFile = null;
+
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("dragover"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("dragover"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault();
+    drop.classList.remove("dragover");
+    if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener("change", (e) => {
+    if (e.target.files.length) handleFile(e.target.files[0]);
+  });
+
+  function handleFile(file) {
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      showError("Por favor, sube un archivo PDF.");
+      return;
+    }
+    currentFile = file;
+    fileName.textContent = file.name;
+    fileSize.textContent = formatSize(file.size);
+    fileBadge.textContent = "Listo";
+    fileBadge.className = "badge success";
+    fileInfo.classList.remove("hidden");
+    processBtn.classList.remove("hidden");
+    results.classList.add("hidden");
+    progress.classList.add("hidden");
+    errorBox.classList.add("hidden");
+    infoBox.classList.add("hidden");
+  }
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.remove("hidden");
+  }
+
+  function showInfo(msg) {
+    infoBox.innerHTML = msg;
+    infoBox.classList.remove("hidden");
+  }
+
+  function limpiarNombre(nombre) {
+    nombre = nombre.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+    nombre = nombre.trim().replace(/\s+/g, "_");
+    nombre = nombre.replace(/[^A-Za-z0-9_-]/g, "");
+    return nombre || "sin_nombre";
+  }
+
+  function esCandidatoNombre(linea) {
+    linea = linea.trim().replace(/\s+/g, " ");
+    if (linea.length < 5 || linea.length > 70) return false;
+    if (!/^[A-ZÑÁÉÍÓÚÜ\-'\.\s]+$/.test(linea)) return false;
+    const palabras = linea.split(/\s+/);
+    if (palabras.length < 2) return false;
+    if (palabras.some(p => p.length < 2)) return false;
+    const upper = linea.toUpperCase();
+    for (const bl of BLACKLIST) {
+      if (upper.includes(bl)) return false;
+    }
+    for (const loc of LOCALIDADES) {
+      if (upper === loc || (upper.endsWith(" " + loc) && palabras.length <= 4)) {
+        if (/\d/.test(linea)) return false;
+      }
+    }
+    return true;
+  }
+
+  async function extraerContenidoPagina(pdfDoc, pageNum) {
+    const page = await pdfDoc.getPage(pageNum);
+    const content = await page.getTextContent();
+    const items = content.items
+      .filter(item => item.str && item.str.trim())
+      .map(item => ({
+        text: item.str,
+        x: item.transform ? item.transform[4] : 0,
+        y: item.transform ? item.transform[5] : 0
+      }));
+    const groups = [];
+    for (const item of items) {
+      let found = false;
+      for (const g of groups) {
+        if (Math.abs(g.y - item.y) < 3) {
+          g.items.push(item);
+          found = true;
+          break;
+        }
+      }
+      if (!found) groups.push({ y: item.y, items: [item] });
+    }
+    groups.sort((a, b) => b.y - a.y);
+    const lineas = groups.map(g =>
+      g.items.sort((a, b) => a.x - b.x).map(i => i.text).join(" ").trim().replace(/\s+/g, " ")
+    ).filter(l => l);
+    return { lineas, items };
+  }
+
+  function extraerNombreDeLineas(lineas, items, pageNum) {
+    for (const linea of lineas.slice(0, 20)) {
+      if (esCandidatoNombre(linea)) return { nombre: linea, ok: true };
+    }
+    for (const item of items.slice(0, 50)) {
+      const text = item.text.trim();
+      if (esCandidatoNombre(text)) return { nombre: text, ok: true };
+    }
+    return { nombre: `pagina_${pageNum}`, ok: false };
+  }
+
+  async function renderizarTopParaOCR(pdfDoc, pageNum, scale = 2.5) {
+    const page = await pdfDoc.getPage(pageNum);
+    const viewport = page.getViewport({ scale });
+    const cropHeight = Math.floor(viewport.height * 0.30);
+    const canvas = document.createElement("canvas");
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const crop = document.createElement("canvas");
+    crop.width = viewport.width;
+    crop.height = cropHeight;
+    const cropCtx = crop.getContext("2d");
+    cropCtx.drawImage(canvas, 0, 0);
+    canvas.width = 0;
+    canvas.height = 0;
+    return crop;
+  }
+
+  function withTimeout(promise, ms, label) {
+    return Promise.race([
+      promise,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error(`Timeout en ${label} (${ms / 1000}s)`)), ms)
+      )
+    ]);
+  }
+
+  processBtn.addEventListener("click", procesar);
+
+  async function procesar() {
+    if (!currentFile) return;
+    if (!libsReady) { showError("Las librerías aún no han cargado."); return; }
+    processBtn.disabled = true;
+    progress.classList.remove("hidden");
+    results.innerHTML = "";
+    results.classList.add("hidden");
+    errorBox.classList.add("hidden");
+    infoBox.classList.add("hidden");
+    progressMode.classList.add("hidden");
+
+    let ocrWorker = null;
+    try {
+      progressText.textContent = "Leyendo archivo...";
+      progressFill.style.width = "2%";
+      const buffer = await currentFile.arrayBuffer();
+      const bufferForPdfJs = buffer.slice(0);
+      const bufferForPdfLib = buffer.slice(0);
+
+      progressText.textContent = "Cargando PDF...";
+      progressFill.style.width = "5%";
+      const pdfDoc = await withTimeout(
+        pdfjsLib.getDocument({ data: new Uint8Array(bufferForPdfJs) }).promise,
+        60000, "carga de PDF"
+      );
+      const sourcePdf = await PDFLib.PDFDocument.load(bufferForPdfLib, { ignoreEncryption: true });
+      const numPages = pdfDoc.numPages;
+
+      progressText.textContent = "Detectando tipo de PDF...";
+      progressFill.style.width = "7%";
+      const test = await extraerContenidoPagina(pdfDoc, 1);
+      const useOCR = test.items.length === 0;
+
+      if (useOCR) {
+        progressMode.textContent = "MODO OCR";
+        progressMode.classList.remove("hidden");
+        showInfo(
+          "<strong>📄 PDF sin texto extraíble detectado.</strong> " +
+          "Activando OCR (reconocimiento óptico). " +
+          "Esto tardará entre 1 y 3 minutos. Por favor espera y no cierres la pestaña."
+        );
+        progressText.textContent = "Inicializando OCR (descargando modelo, primera vez ~30s)...";
+        progressFill.style.width = "10%";
+
+        ocrWorker = await Tesseract.createWorker("spa", 1, {
+          logger: m => {
+            if (m.status === "loading tesseract core") {
+              progressText.textContent = "Cargando motor OCR...";
+            } else if (m.status === "loading language traineddata") {
+              progressText.textContent = `Descargando modelo español (${Math.round((m.progress || 0) * 100)}%)...`;
+            } else if (m.status === "initializing api") {
+              progressText.textContent = "Preparando OCR...";
+            }
+          }
+        });
+      }
+
+      const zip = new JSZip();
+      const usados = {};
+      const filas = [];
+
+      for (let i = 1; i <= numPages; i++) {
+        const baseProgress = useOCR ? 15 : 10;
+        const range = useOCR ? 80 : 85;
+        progressText.textContent = useOCR
+          ? `OCR página ${i} de ${numPages}...`
+          : `Procesando página ${i} de ${numPages}...`;
+        progressFill.style.width = ((i - 1) / numPages * range + baseProgress) + "%";
+
+        let nombre = `pagina_${i}`;
+        let ok = false;
+
+        try {
+          if (useOCR) {
+            const canvas = await renderizarTopParaOCR(pdfDoc, i);
+            const { data: { text } } = await withTimeout(
+              ocrWorker.recognize(canvas), 60000, `OCR página ${i}`
+            );
+            canvas.width = 0;
+            canvas.height = 0;
+            const lineas = text.split("\n")
+              .map(l => l.trim().toUpperCase().replace(/\s+/g, " "))
+              .filter(l => l);
+            const result = extraerNombreDeLineas(lineas, [], i);
+            nombre = result.nombre;
+            ok = result.ok;
+          } else {
+            const { lineas, items } = await withTimeout(
+              extraerContenidoPagina(pdfDoc, i), 15000, `página ${i}`
+            );
+            const result = extraerNombreDeLineas(lineas, items, i);
+            nombre = result.nombre;
+            ok = result.ok;
+          }
+        } catch (e) {
+          console.warn(`Página ${i}:`, e);
+        }
+
+        const limpio = limpiarNombre(nombre);
+        let nombreFinal = limpio;
+        if (usados[limpio]) {
+          usados[limpio]++;
+          nombreFinal = `${limpio}_${usados[limpio]}`;
+        } else {
+          usados[limpio] = 1;
+        }
+
+        const newPdf = await PDFLib.PDFDocument.create();
+        const [copiedPage] = await newPdf.copyPages(sourcePdf, [i - 1]);
+        newPdf.addPage(copiedPage);
+        const bytes = await newPdf.save();
+        zip.file(`${nombreFinal}.pdf`, bytes);
+        filas.push({ pagina: i, nombre: nombreFinal, ok });
+
+        await new Promise(r => setTimeout(r, 0));
+      }
+
+      if (ocrWorker) {
+        progressText.textContent = "Cerrando OCR...";
+        await ocrWorker.terminate();
+        ocrWorker = null;
+      }
+
+      progressText.textContent = "Generando ZIP...";
+      progressFill.style.width = "97%";
+      const blob = await zip.generateAsync({ type: "blob" });
+      const baseName = currentFile.name.replace(/\.pdf$/i, "");
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${baseName}_dividido.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      const okCount = filas.filter(f => f.ok).length;
+      const warnCount = filas.length - okCount;
+      fileBadge.textContent = `${okCount} con nombre · ${warnCount} sin detectar`;
+      fileBadge.className = warnCount > 0 ? "badge danger" : "badge success";
+
+      results.innerHTML = filas.map(f => `
+        <div class="result-row">
+          <span class="num">${f.pagina}</span>
+          <span class="filename">${escapeHtml(f.nombre)}.pdf</span>
+          <span class="status ${f.ok ? 'ok' : 'warn'}">${f.ok ? 'OK' : 'Sin nombre'}</span>
+        </div>
+      `).join("");
+      results.classList.remove("hidden");
+
+      progressFill.style.width = "100%";
+      progressText.textContent = `Listo: ${numPages} páginas procesadas`;
+    } catch (err) {
+      console.error(err);
+      showError("Error: " + err.message);
+      progress.classList.add("hidden");
+      if (ocrWorker) { try { await ocrWorker.terminate(); } catch (e) {} }
+    } finally {
+      processBtn.disabled = false;
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+</script>
+</body>
+</html>
